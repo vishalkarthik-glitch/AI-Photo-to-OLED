@@ -1,5 +1,6 @@
 <!DOCTYPE html>
 <html lang="en">
+  <script src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer></script>
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -52,6 +53,9 @@
 
     <input id="photo" type="file" accept="image/jpeg,image/png,image/webp">
     <img id="preview" hidden alt="Photo preview">
+    <div class="cf-turnstile"
+     data-sitekey="0x4AAAAAAGaEJgSWEzUSsKOL">
+</div>
 
     <button id="upload">Upload Photo</button>
     <p id="status">Choose a photo to begin.</p>
@@ -93,6 +97,16 @@
       try {
         const form = new FormData();
         form.append("photo", file);
+        const turnstileToken =
+  document.querySelector('[name="cf-turnstile-response"]').value;
+
+if (!turnstileToken) {
+  status.textContent = "Please complete the security check.";
+  button.disabled = false;
+  return;
+}
+
+form.append("turnstileToken", turnstileToken);
 
         const response = await fetch(
           SUPABASE_URL + "/functions/v1/upload-photo",
