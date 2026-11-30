@@ -46,11 +46,11 @@
 
     button:disabled {
       opacity: .5;
-      cursor: wait;
     }
 
     #status {
       margin-top: 20px;
+      white-space: pre-wrap;
       overflow-wrap: anywhere;
     }
 
@@ -72,7 +72,7 @@
   <div class="container">
     <h1>📸 AI Photo to OLED</h1>
 
-    <p>Upload a photo to display it on our 128 × 64 OLED.</p>
+    <p>Upload a photo for your 128 × 64 OLED.</p>
 
     <input
       id="photo"
@@ -92,7 +92,6 @@
   </div>
 
   <script>
-    // SUPABASE CONFIGURATION
     const SUPABASE_URL =
       "https://aqjvtztnnlvhjzjmtyom.supabase.co";
 
@@ -111,13 +110,11 @@
 
       preview.src = URL.createObjectURL(file);
       preview.hidden = false;
-
       status.textContent = "Photo selected.";
     });
 
     button.addEventListener("click", async () => {
       const file = photo.files[0];
-      alert("UPLOAD BUTTON CLICKED");
 
       if (!file) {
         status.textContent = "Please select a photo.";
@@ -141,7 +138,7 @@
       }
 
       button.disabled = true;
-      status.textContent = "Uploading and analysing your photo...";
+      status.textContent = "Uploading photo and contacting Gemini AI...";
 
       try {
         const form = new FormData();
@@ -163,7 +160,19 @@
         const result = await response.json();
 
         if (!response.ok) {
-          throw new Error(result.error || "Upload failed");
+          let message = result.error || "Upload failed";
+
+          if (result.gemini_status) {
+            message += "\nGemini HTTP status: " +
+              result.gemini_status;
+          }
+
+          if (result.details) {
+            message += "\nGemini details: " +
+              result.details;
+          }
+
+          throw new Error(message);
         }
 
         status.textContent =
@@ -171,19 +180,15 @@
           "\nJob ID: " + result.job_id +
           "\n\nAI Subject: " + result.subject;
 
-        if (window.turnstile) {
-          window.turnstile.reset();
-        }
-
       } catch (error) {
         status.textContent = "❌ " + error.message;
 
+      } finally {
+        button.disabled = false;
+
         if (window.turnstile) {
           window.turnstile.reset();
         }
-
-      } finally {
-        button.disabled = false;
       }
     });
   </script>
