@@ -1,10 +1,15 @@
 <!DOCTYPE html>
 <html lang="en">
-  <script src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer></script>
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>AI Photo to OLED</title>
+
+  <script
+    src="https://challenges.cloudflare.com/turnstile/v0/api.js"
+    async defer>
+  </script>
+
   <style>
     body {
       font-family: Arial, sans-serif;
@@ -13,6 +18,7 @@
       text-align: center;
       padding: 30px 15px;
     }
+
     .container {
       max-width: 420px;
       margin: 30px auto;
@@ -20,6 +26,7 @@
       background: #1d293b;
       border-radius: 18px;
     }
+
     input, button {
       width: 100%;
       box-sizing: border-box;
@@ -29,41 +36,68 @@
       border: none;
       font-size: 16px;
     }
+
     button {
       background: #38bdf8;
       color: #08111f;
       font-weight: bold;
       cursor: pointer;
     }
+
     button:disabled {
       opacity: .5;
+      cursor: wait;
     }
-    #status { margin-top: 20px; }
+
+    #status {
+      margin-top: 20px;
+      overflow-wrap: anywhere;
+    }
+
     img {
       max-width: 100%;
       margin-top: 15px;
       border-radius: 10px;
     }
+
+    .cf-turnstile {
+      display: flex;
+      justify-content: center;
+      margin-top: 20px;
+    }
   </style>
 </head>
+
 <body>
   <div class="container">
     <h1>📸 AI Photo to OLED</h1>
+
     <p>Upload a photo to display it on our 128 × 64 OLED.</p>
 
-    <input id="photo" type="file" accept="image/jpeg,image/png,image/webp">
+    <input
+      id="photo"
+      type="file"
+      accept="image/jpeg,image/png,image/webp">
+
     <img id="preview" hidden alt="Photo preview">
-    <div class="cf-turnstile"
-     data-sitekey="0x4AAAAAAGaEJgSWEzUSsKOL">
-</div>
+
+    <div
+      class="cf-turnstile"
+      data-sitekey="0x4AAAAAAGaEJgSWEzUSsKOL">
+    </div>
 
     <button id="upload">Upload Photo</button>
+
     <p id="status">Choose a photo to begin.</p>
   </div>
 
   <script>
-    const SUPABASE_URL = https://aqjvtztnnlvhjzjmtyom.supabase.co/rest/v1/;
-    const SUPABASE_KEY = sb_publishable_sf8Fcd0fk9SDKSefPbLbNA_AiJpA30x;
+    // SUPABASE CONFIGURATION
+    const SUPABASE_URL =
+      "https://aqjvtztnnlvhjzjmtyom.supabase.co";
+
+    const SUPABASE_KEY =
+      "sb_publishable_sf8Fcd0fk9SDKSefPbLbNA_AiJpA30x";
 
     const photo = document.getElementById("photo");
     const preview = document.getElementById("preview");
@@ -72,9 +106,12 @@
 
     photo.addEventListener("change", () => {
       const file = photo.files[0];
+
       if (!file) return;
+
       preview.src = URL.createObjectURL(file);
       preview.hidden = false;
+
       status.textContent = "Photo selected.";
     });
 
@@ -91,22 +128,25 @@
         return;
       }
 
+      const tokenField = document.querySelector(
+        '[name="cf-turnstile-response"]'
+      );
+
+      const turnstileToken = tokenField?.value;
+
+      if (!turnstileToken) {
+        status.textContent = "Please complete the security check.";
+        return;
+      }
+
       button.disabled = true;
-      status.textContent = "Uploading photo...";
+      status.textContent = "Uploading and analysing your photo...";
 
       try {
         const form = new FormData();
+
         form.append("photo", file);
-        const turnstileToken =
-  document.querySelector('[name="cf-turnstile-response"]').value;
-
-if (!turnstileToken) {
-  status.textContent = "Please complete the security check.";
-  button.disabled = false;
-  return;
-}
-
-form.append("turnstileToken", turnstileToken);
+        form.append("turnstileToken", turnstileToken);
 
         const response = await fetch(
           SUPABASE_URL + "/functions/v1/upload-photo",
@@ -126,9 +166,21 @@ form.append("turnstileToken", turnstileToken);
         }
 
         status.textContent =
-          "✅ " + result.message + " Job: " + result.job_id;
+          "✅ " + result.message +
+          "\nJob ID: " + result.job_id +
+          "\n\nAI Subject: " + result.subject;
+
+        if (window.turnstile) {
+          window.turnstile.reset();
+        }
+
       } catch (error) {
         status.textContent = "❌ " + error.message;
+
+        if (window.turnstile) {
+          window.turnstile.reset();
+        }
+
       } finally {
         button.disabled = false;
       }
