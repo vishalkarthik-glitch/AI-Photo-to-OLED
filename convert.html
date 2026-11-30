@@ -1,1 +1,147 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>BIN to ESP32 Converter</title>
+<style>
+body {
+  font-family: Arial, sans-serif;
+  background: #101827;
+  color: white;
+  text-align: center;
+  padding: 25px 12px;
+}
+.box {
+  max-width: 450px;
+  margin: auto;
+  background: #1e293b;
+  padding: 22px;
+  border-radius: 15px;
+}
+button {
+  padding: 12px 20px;
+  background: #16a34a;
+  color: white;
+  border: 0;
+  border-radius: 8px;
+  margin: 12px;
+  font-size: 16px;
+}
+textarea {
+  width: 95%;
+  height: 180px;
+  margin-top: 15px;
+}
+</style>
+</head>
+<body>
+<div class="box">
+<h2>📸 BIN → ESP32 Converter</h2>
+<p>Select your 128 × 64 OLED bitmap.</p>
+<input type="file" id="file" accept=".bin">
+<br>
+<button onclick="convert()">Convert to INO</button>
+<p id="status"></p>
+<textarea id="output" placeholder="Generated ESP32 code appears here"></textarea>
+<br>
+<button onclick="downloadINO()">Download ESP32 INO</button>
+</div>
 
+<script>
+let generatedCode = "";
+
+async function convert() {
+  const file = document.getElementById("file").files[0];
+  const status = document.getElementById("status");
+
+  if (!file) {
+    status.textContent = "Select your BIN file first.";
+    return;
+  }
+
+  if (file.size !== 1024) {
+    status.textContent = "Error: Expected exactly 1024 bytes.";
+    return;
+  }
+
+  const bytes = new Uint8Array(await file.arrayBuffer());
+
+  let array = "";
+  for (let i = 0; i < bytes.length; i++) {
+    array += "0x" + bytes[i].toString(16).padStart(2, "0") + ",";
+    if ((i + 1) % 16 === 0) array += "\n";
+  }
+
+  generatedCode = `#include <Wire.h>
+#include <Adafruit_GFX.h>
+#include <Adafruit_SSD1306.h>
+
+#define SCREEN_WIDTH 128
+#define SCREEN_HEIGHT 64
+#define OLED_RESET -1
+
+Adafruit_SSD1306 display(
+  SCREEN_WIDTH,
+  SCREEN_HEIGHT,
+  &Wire,
+  OLED_RESET
+);
+
+// Supabase-generated bitmap: 1024 bytes
+const unsigned char oledBitmap[] PROGMEM = {
+${array}
+};
+
+void setup() {
+  Serial.begin(115200);
+
+  Wire.begin(21, 22);
+
+  if (!display.begin(SSD1306_SWITCHCAPVCC, 0x3C)) {
+    Serial.println("SSD1306 not found!");
+    while (true) delay(100);
+  }
+
+  display.clearDisplay();
+
+  display.drawBitmap(
+    0, 0,
+    oledBitmap,
+    128, 64,
+    SSD1306_WHITE
+  );
+
+  display.display();
+
+  Serial.println("Supabase bitmap displayed!");
+}
+
+void loop() {
+}
+`;
+
+  document.getElementById("output").value = generatedCode;
+  status.textContent = "Success! 1024 bytes converted to ESP32 code.";
+}
+
+function downloadINO() {
+  if (!generatedCode) {
+    alert("Convert your BIN file first.");
+    return;
+  }
+
+  const blob = new Blob([generatedCode], {
+    type: "text/plain"
+  });
+
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = "OLED_Photo.ino";
+  a.click();
+  URL.revokeObjectURL(url);
+}
+</script>
+</body>
+</html>
